@@ -20,7 +20,17 @@
 | Codex | `.agents/skills/kha-orchestrator` | `~/.agents/skills/kha-orchestrator` | 用户可通过 AGENTS.md 短规则提高评估频率 |
 | DeepSeek Harness / DSH | `.agents/skills/kha-orchestrator` 或 `.dsh/skills/kha-orchestrator` | `~/.agents/skills/kha-orchestrator` 或 `~/.dsh/skills/kha-orchestrator` | 具体 dsh preset 和 provider 可能改变优先级 |
 | Claude Code (local) | `.claude/skills/kha-orchestrator` | `~/.claude/skills/kha-orchestrator` | 本机 Claude Code 与 Claude 云端聊天的文件系统不通用 |
+| Google Antigravity | `.agents/skills/kha-orchestrator` | `~/.gemini/config/skills/kha-orchestrator` 或 `~/.agents/skills/kha-orchestrator` | 若宿主启用 pre-tool hook（如强制经由 `fastsh` MCP 执行命令），`kha` 调用需走合规 MCP 通道；子代理未必自动继承宿主 MCP |
+| Cursor | `.cursor/skills/kha-orchestrator` 或 `.agents/skills/kha-orchestrator` | `~/.cursor/skills/kha-orchestrator` 或 `~/.agents/skills/kha-orchestrator` | 只保留一份规范路径防漂移；IDE 禁网沙箱下不可调用云端 KHA |
+| Gemini CLI | `.gemini/skills/kha-orchestrator` 或 `.agents/skills/kha-orchestrator` | `~/.gemini/skills/kha-orchestrator` 或 `~/.agents/skills/kha-orchestrator` | 以所用 Gemini CLI 版本实际扫描目录与沙箱网络策略为准 |
+| OpenCode | `.opencode/skills/kha-orchestrator` 或 `.agents/skills/kha-orchestrator` | `~/.config/opencode/skills/kha-orchestrator` 或 `~/.agents/skills/kha-orchestrator` | 需确认当前 agent 配置具有终端与外网权限 |
 | Other hosts | 查其官方 Skill discovery paths | 同左 | 若不兼容 Agent Skills，则需人工/适配层读取正文 |
+
+## Windows 与跨环境 CLI / MCP 注意事项
+
+- **Python 脚本调用（Windows `py -3`）**：本技能自带的校验与安装脚本（`scripts/validate_skill.py`、`scripts/install.py`）在 Windows 上应优先使用 `py -3`（例如 `py -3 scripts/validate_skill.py`），以避开 `python` 指向 Microsoft Store 空别名或 `python3` 未配置的问题；macOS / Linux 使用 `python3`。
+- **Shell 与沙箱链路隔离**：`kha` CLI 的二进制位置、登录态和外网权限高度依赖**实际执行命令的环境**（例如 Windows 原生 PowerShell、WSL、MCP 沙箱或容器之间的 `PATH` 与凭证目录相互独立）。务必在当前真正执行工具的同一链路上运行 `kha version` 与 `kha whoami` 验证，不得拿宿主机外部终端的状态推论沙箱内部可用。
+- **Pre-Tool Hook 与沙箱边界**：若工作区设置了 pre-tool hook（如拦截原生终端工具并要求改走 `fastsh` MCP），禁止试图绕过 hook；在合规通道内确认 `kha` 可用性与外网策略，无网络/未鉴权时如实回退至 `LOCAL`。
 
 ## 官方 kha Skill 需要单独处理
 

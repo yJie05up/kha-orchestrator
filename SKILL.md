@@ -1,6 +1,6 @@
 ---
 name: kha-orchestrator
-description: "Portable Kimi Hosted Agents (KHA) delegation and multi-agent orchestration skill for Codex, Claude Code, DeepSeek Harness (DSH) and other Agent Skills hosts. When a task has independently verifiable parallel research, code review, testing, analysis, or long-running subtasks, evaluate deliberate use of kha CLI, native Coordinator/child threads, or host-managed multiple Sessions; include security, cost, evidence, and final verification. Do not delegate trivial or restricted tasks. 跨平台智能体在复杂任务时主动评估 KHA 云端多智能体协作。"
+description: "Portable Kimi Hosted Agents (KHA) delegation and multi-agent orchestration skill for Codex, Claude Code, DeepSeek Harness (DSH), Antigravity, Cursor, Gemini CLI, OpenCode, and other Agent Skills hosts. When a task has independently verifiable parallel research, code review, testing, analysis, or long-running subtasks, evaluate deliberate use of kha CLI, native Coordinator/child threads, or host-managed multiple Sessions; prefer local run-workflow/google-swarm when cloud execution adds no net benefit; include security, cost, evidence, and final verification. Do not delegate trivial or restricted tasks. 跨平台智能体在复杂任务时对比本地编排（run-workflow / google-swarm）与 KHA 云端多智能体协作。"
 compatibility: "Requires a host with a usable terminal/shell, kha CLI, KHA account access and permitted network. Agent Skills-compatible discovery; paths vary by host."
 metadata:
   version: "2.0.0"
@@ -11,7 +11,7 @@ metadata:
 
 ## 使命与主体
 
-本 Skill 适用于**当前正在执行用户任务的宿主智能体**（Host Agent），例如 Codex、Claude Code、DSH、Cursor 等。宿主负责用户目标、授权边界、任务切分、最终核验与交付；Kimi Hosted Agents (KHA) 只是**可选的云端执行后端**。不要把任何宿主专有 API、工具名称、工作目录或配置格式假设为通用能力。
+本 Skill 适用于**当前正在执行用户任务的宿主智能体**（Host Agent），例如 Codex、Claude Code、DSH、Google Antigravity、Cursor、Gemini CLI、OpenCode 等。宿主负责用户目标、授权边界、任务切分、最终核验与交付；Kimi Hosted Agents (KHA) 只是**可选的云端执行后端**。不要把任何宿主专有 API、工具名称、工作目录或配置格式假设为通用能力。
 
 **与官方 `kha` Skill 互补**：本 Skill 负责 *when / whether / how to delegate*；官方 `kha` Skill 和运行时 `kha docs` 负责 *exact CLI syntax*。不要覆盖或伪造官方 Skill，不要因为用户提到“多智能体”就强制创建多个 Agent。
 
@@ -39,11 +39,22 @@ metadata:
 
 ## 2. 选择一种执行模式
 
-- **LOCAL**：由宿主本地处理，必要时用宿主的原生子代理；不调用 KHA。
+- **LOCAL**：由宿主本地处理，必要时用宿主的原生子代理或本地编排技能；不调用 KHA。
 - **KHA-NATIVE**：创建/复用云端 Worker Agent，并配置一个 Coordinator Agent 的 `multiagent.agents`；在**同一个 KHA Session**中由模型侧 `spawn_subagent` 产生 Child Threads。适合云端自主挑选角色与同步/异步委派。**`spawn_subagent` 不是客户端 CLI/REST 命令，宿主不得直接调用。** 子线程不能再生成孙线程。
 - **KHA-HOST**：宿主明确调度**多个独立的 KHA Sessions**（可组织 DAG），自己准备输入、控制任务顺序与合并结果。适合需要细粒度隔离、版本分离、严格依赖或复核的场景。不同 Session 不共享沙箱、文件及模型上下文；必须显式传递已批准的工件。
 
-一般只选一种 KHA 模式，避免“宿主多 Session + 云端 Coordinator”双重编排造成不必要的成本和责任混乱。详细见 [references/native-orchestration.md](references/native-orchestration.md) 与 [references/host-orchestration.md](references/host-orchestration.md)。
+### 本地编排 vs 云端 KHA 路由速判表
+
+能在本机高效完成且无需云端长程异步环境时，**优先选本地路径**，不为了用云端而硬上 KHA：
+
+| 路由目标 | 最适用任务形态 | 关键前提 / 优势 | 不适用时避开 |
+| --- | --- | --- | --- |
+| **LOCAL（单代理 / 宿主子代理）** | 单点修改、强耦合调试、短平快研究、含不可外发私密数据 | 零额外同步与外发成本 | 需大扇出并行或独立多路验证 |
+| **本地批处理 / DAG（`run-workflow`）** | 本机多文件扇出审查、流水线处理、需严格 JSON Schema 校验输出 | 确定性波次控制 + `worktree` 隔离，无需外传源码到第三方云 | 需要云端离线长程环境或跨机器沙箱 |
+| **本地看板蜂群（`google-swarm`）** | 本机长任务需要并行开发、Author↔Verifier 往返纠偏与防死锁监控 | `@name` 门铃唤醒 + `#seq` 共享看板，改动直接在本机分支验证 | 本地算力/并发受限，或任务天然需要云端隔离执行 |
+| **云端 KHA（`KHA-NATIVE` / `KHA-HOST`）** | 需独立云端环境、长程异步挂起、突破宿主本机并发/时长上限 | 脱离本地工作区长时间运行，按契约下载产物后由宿主验收 | 含 `.env`/未脱敏商业秘密、无付费授权、网络或 `kha` CLI 不可用 |
+
+一般只选一种 KHA 模式，避免“宿主多 Session + 云端 Coordinator”双重编排造成不必要的成本和责任混乱。详细见 [references/decision-policy.md](references/decision-policy.md)、[references/native-orchestration.md](references/native-orchestration.md) 与 [references/host-orchestration.md](references/host-orchestration.md)。
 
 ## 3. 云端执行前的硬门槛
 
